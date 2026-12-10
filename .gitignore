@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.agents/
+.claude/
+AGENTS.md
+skills-lock.json
+*.log
+uploads/
+yoxlama_data/
+tapintilar_*.csv
+tapintilar_*.xlsx
+*.pdf
+docs/

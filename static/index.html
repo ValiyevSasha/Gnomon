@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gnomon — enerji israfı analitikası</title>
+<meta name="description" content="Gnomon — enerji istehlakını, normadan kənarlaşmaları və qənaət imkanlarını təhlil edən alət.">
+<meta name="theme-color" content="#12332f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2312332F'/%3E%3Cpath d='M12 19V6l6 10h-6' fill='none' stroke='%2348D1AC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M5 19h14' stroke='%23F8FAFC' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/fonts.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/plotly.min.js" defer></script>
+<script src="/static/icons.js" defer></script>
+<script src="/static/app.js" defer></script>
+<script type="importmap">{"imports": {"three": "/static/vendor/three.module.min.js"}}</script>
+<script type="module" src="/static/building3d.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#view">Əsas məzmuna keç</a>
+<div class="shell" id="shell">
+  <div class="side-backdrop" id="side-backdrop" aria-hidden="true"></div>
+  <aside class="side" aria-label="Əsas naviqasiya">
+    <div class="brand">
+      <span class="brand-mark" data-icon="gnomon"></span>
+      <div class="brand-text">
+        <div class="brand-name" translate="no">Gnomon</div>
+        <div class="brand-sub">Enerji analitikası</div>
+      </div>
+      <button class="side-toggle" id="side-collapse" type="button" title="Menyunu yığ / aç" aria-label="Menyunu yığ və ya aç">
+        <span data-icon="panelLeft"></span>
+      </button>
+    </div>
+    <nav class="nav">
+      <div class="nav-group">Monitorinq</div>
+      <a href="#icmal" data-page="icmal" title="İcmal"><span data-icon="gauge"></span><span class="nav-label">İcmal</span></a>
+      <a href="#bina" data-page="bina" title="Bina 3D"><span data-icon="building"></span><span class="nav-label">Bina 3D</span></a>
+      <a href="#monitor" data-page="monitor" title="Tarixi monitor"><span data-icon="pulse"></span><span class="nav-label">Tarixi monitor</span><em class="nav-count warn" id="nav-alerts"></em></a>
+
+      <div class="nav-group">Analitika</div>
+      <a href="#tapintilar" data-page="tapintilar" title="Tapıntılar"><span data-icon="flag"></span><span class="nav-label">Tapıntılar</span><em class="nav-count" id="nav-findings"></em></a>
+      <a href="#analitika" data-page="analitika" title="Analitika"><span data-icon="chart"></span><span class="nav-label">Analitika</span></a>
+      <a href="#fesil" data-page="fesil" title="Fəsil və avadanlıq"><span data-icon="thermo"></span><span class="nav-label">Fəsil və avadanlıq</span></a>
+
+      <div class="nav-group">Sİ və qənaət</div>
+      <a href="#sohbet" data-page="sohbet" title="Sİ Söhbət"><span data-icon="chat"></span><span class="nav-label">Sİ Söhbət</span></a>
+      <a href="#qenaet" data-page="qenaet" title="Qənaət"><span data-icon="coins"></span><span class="nav-label">Qənaət</span></a>
+      <a href="#hesabat" data-page="hesabat" title="Hesabat"><span data-icon="doc"></span><span class="nav-label">Hesabat</span></a>
+
+      <div class="nav-group">Sistem</div>
+      <a href="#tarixce" data-page="tarixce" title="Tarixçə"><span data-icon="clock"></span><span class="nav-label">Tarixçə</span><em class="nav-count" id="nav-history"></em></a>
+      <a href="#data" data-page="data" title="Data və ayarlar"><span data-icon="database"></span><span class="nav-label">Data və ayarlar</span></a>
+    </nav>
+    <div class="side-foot">
+      <div class="plate" id="plate">
+        <div class="plate-row"><span data-icon="building"></span><b id="plate-name">—</b></div>
+        <dl>
+          <div><dt>Sahə</dt><dd id="plate-area">—</dd></div>
+          <div><dt>Ştat</dt><dd id="plate-staff">—</dd></div>
+          <div><dt>İş saatı</dt><dd id="plate-hours">—</dd></div>
+        </dl>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn menu" id="menu-btn" aria-label="Menyu"><span data-icon="menu"></span></button>
+      <div class="top-title">
+        <h1 id="page-title" aria-live="polite">İcmal</h1>
+        <p id="page-sub">Dataset yüklənir…</p>
+      </div>
+      <div class="top-actions">
+        <button class="cmd-trigger" type="button" id="cmd-btn" aria-label="Sürətli axtarış və keçid"><span data-icon="search"></span><span>Axtar…</span><kbd>Ctrl K</kbd></button>
+        <span class="status" id="status" role="status" aria-live="polite" aria-atomic="true"><span id="status-text">Analiz gedir</span></span>
+        <a class="btn ghost" id="dl-xlsx" href="#" download><span data-icon="table"></span>Tapıntılar (.xlsx)</a>
+        <a class="btn primary" id="dl-icmal" href="#" download><span data-icon="download"></span>Ümumi icmal (.pdf)</a>
+      </div>
+    </header>
+
+    <main id="view" tabindex="-1">
+
+      <section class="page" data-page="icmal">
+        <div class="kpis kpis-5" id="kpis"></div>
+
+        <div class="panel case-deck-panel">
+          <div class="panel-head">
+            <h2><span data-icon="target"></span>Əsas tapıntılar</h2>
+            <a class="link" href="#tapintilar">Bütün tapıntılar və qrafik sübutlar</a>
+          </div>
+          <div id="lead-proof" class="lead-proof" hidden></div>
+          <div class="case-deck" id="case-deck"></div>
+        </div>
+
+        <div class="panel tape-panel">
+          <div class="panel-head">
+            <h2><span data-icon="grid"></span>İlin yük xəritəsi</h2>
+            <p class="hint">Hər sütun bir gün, hər sətir bir saatdır. Aşağı zolaqdakı qırmızı zolaqlar tapılmış israf dövrləridir. Dövrün üzərinə klikləyin.</p>
+          </div>
+          <div id="ch-tape" class="chart tape"></div>
+        </div>
+
+        <div class="grid g-2-1">
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="bars"></span>Aylıq istehlak: faktiki və normal yük</h2></div>
+            <div id="ch-monthly" class="chart h-300"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="clock"></span>Artıq istehlak günün hissələri üzrə</h2></div>
+            <div id="ch-parts" class="chart h-300"></div>
+          </div>
+        </div>
+
+        <div class="grid g-1-1">
+          <div class="panel">
+            <div class="panel-head">
+              <h2><span data-icon="flag"></span>Ən böyük tapıntılar</h2>
+              <a class="link" href="#tapintilar">Hamısına bax</a>
+            </div>
+            <ol class="toplist" id="toplist"></ol>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h2><span data-icon="bell"></span>Son xəbərdarlıqlar</h2>
+              <a class="link" href="#monitor">Monitoru aç</a>
+            </div>
+            <ul class="feed" id="feed-mini"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="bina">
+        <div class="b3d">
+          <div class="panel b3d-stage">
+            <div class="b3d-bar">
+              <div class="seg" id="b3d-mode" role="group" aria-label="Rəngləmə">
+                <button data-v="dev" class="on">Normadan kənarlaşma</button><button data-v="load">Faktiki yük</button><button data-v="tele">Otaq telemetriyası</button><button data-v="plain">Sadə</button>
+              </div>
+              <div class="seg" id="b3d-view" role="group" aria-label="Görünüş">
+                <button data-v="3d" class="on"><span data-icon="building"></span>3D</button><button data-v="plan"><span data-icon="grid"></span>Plan</button><button data-v="front"><span data-icon="layers"></span>Fasad</button>
+              </div>
+              <label class="b3d-range">Mərtəbələri aç<input type="range" id="b3d-explode" min="0" max="8" step="0.5" value="0"></label>
+              <label class="chk"><input type="checkbox" id="b3d-facade" checked>Sxematik fasad</label>
+              <label class="chk"><input type="checkbox" id="b3d-labels" checked>Otaq adları</label>
+            </div>
+            <div class="b3d-canvas" id="b3d-canvas">
+              <div class="b3d-scope" id="b3d-scope" aria-live="polite"></div>
+              <div class="b3d-floors" id="b3d-floors" aria-label="Mərtəbələr"></div>
+              <div class="b3d-legend" id="b3d-legend"></div>
+              <div class="b3d-tip" id="b3d-tip"></div>
+              <div class="b3d-zoom" role="group" aria-label="3D görünüş idarəsi">
+                <button type="button" id="b3d-zin" aria-label="Yaxınlaşdır" title="Yaxınlaşdır"><span data-icon="plus"></span></button>
+                <button type="button" id="b3d-zout" aria-label="Uzaqlaşdır" title="Uzaqlaşdır"><span data-icon="minus"></span></button>
+                <button type="button" id="b3d-zreset" aria-label="Görünüşü sıfırla" title="Görünüşü sıfırla"><span data-icon="target"></span></button>
+              </div>
+              <div class="b3d-hint" id="b3d-hint" aria-hidden="true">Yaxınlaşdırmaq üçün Ctrl + təkər və ya sağdakı düymələr</div>
+              <div class="b3d-loading" id="b3d-loading">3D model qurulur</div>
+            </div>
+            <div class="b3d-time">
+              <button class="icon-btn big" id="b3d-play" aria-label="Oynat"><span data-icon="play"></span></button>
+              <div class="b3d-time-label"><b id="b3d-tl-date">—</b><span id="b3d-tl-meta">—</span></div>
+              <input type="range" id="b3d-slider" min="0" max="8759" value="0" aria-label="Saat">
+              <label class="select small"><span data-icon="gauge"></span>
+                <select id="b3d-speed" aria-label="3D oxutma sürəti"><option value="400">1×</option><option value="120" selected>3×</option><option value="30">10×</option></select>
+              </label>
+            </div>
+          </div>
+          <aside class="b3d-side">
+            <div class="panel" id="b3d-now"></div>
+            <div class="panel" id="b3d-sel"></div>
+          </aside>
+        </div>
+
+        <div class="grid g-1-1-1">
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="layers"></span>Bina modelinin mənbəyi</h2></div>
+            <div id="b3d-source"></div>
+            <form id="b3d-param" class="b3d-form">
+              <label>Mərtəbə<input type="number" name="floors" min="1" max="60" value="12"></label>
+              <label>Otaq / mərtəbə<input type="number" name="rooms" min="4" max="200" value="55"></label>
+              <label>Ümumi sahə, m²<input type="number" name="gross_area" min="1" step="any" placeholder="Datasetdən"></label>
+              <label>Hündürlük, m<input type="number" name="floor_height" min="2.6" max="6" step="0.1" value="3.6"></label>
+              <button class="btn ghost" type="submit"><span data-icon="refresh"></span>Sxemi qur</button>
+            </form>
+            <form id="b3d-plan" class="b3d-upload">
+              <label class="pick"><input type="file" id="b3d-plan-file" accept=".dxf,.json,.dwg"><span data-icon="file"></span><span>Çertyoj seçin (DXF və ya JSON)</span></label>
+              <button class="btn primary" type="submit"><span data-icon="upload"></span>Modeli çertyojla yenilə</button>
+            </form>
+            <p class="msg" id="b3d-plan-msg" role="status"></p>
+            <div class="b3d-links">
+              <a class="link" href="/api/building/sample.dxf" download>Nümunə çertyoj (test üçün)</a>
+              <a class="link" href="#" id="b3d-export">Modeli JSON kimi saxla</a>
+              <a class="link" href="#" id="b3d-reset">Normaya qaytar</a>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="building"></span>Pasport və enerji intensivliyi</h2></div>
+            <dl class="b3d-pass" id="b3d-pass"></dl>
+            <div id="ch-intensity" class="chart h-200"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="plug"></span>Otaq telemetriyası</h2>
+              <p class="hint">Hazırkı sayğac binanı bütöv ölçür. Otaq və ya mərtəbə sayğaclarının datası yüklənəndə model otaqları real istehlaka görə rənglənir.</p></div>
+            <form id="b3d-tele" class="b3d-upload">
+              <label class="pick"><input type="file" id="b3d-tele-file" accept=".csv,.xlsx,.xls"><span data-icon="database"></span><span>Telemetriya faylı (CSV, Excel)</span></label>
+              <button class="btn ghost" type="submit"><span data-icon="upload"></span>Yüklə</button>
+            </form>
+            <p class="msg" id="b3d-tele-msg" role="status"></p>
+            <a class="link" href="/api/building/telemetry-template.csv" download>Şablon: mərtəbə, otaq, tarix, saat, kvt_saat</a>
+            <div id="b3d-tele-out"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="tapintilar">
+        <div class="toolbar">
+          <div class="seg" id="f-part" role="group" aria-label="Günün hissəsi"></div>
+          <div class="seg" id="f-kind" role="group" aria-label="Növ">
+            <button data-v="" class="on">Hamısı</button><button data-v="dövr">Dövr</button><button data-v="təkrarlanan">Təkrarlanan</button>
+          </div>
+          <label class="select"><span data-icon="sort"></span>
+            <select id="f-sort" aria-label="Tapıntıları sırala"><option value="date">Tarixə görə</option><option value="size">Həcmə görə</option></select>
+          </label>
+          <a class="btn ghost sm" id="dl-csv" href="#" download style="margin-left:auto"><span data-icon="table"></span>CSV</a>
+        </div>
+        <div class="split">
+          <div class="panel flush">
+            <div class="tbl-wrap">
+              <table class="tbl" id="tbl-findings">
+                <thead><tr><th>№</th><th>Dövr və problem</th><th>Hissə</th><th class="num">Artıq, kVt·s</th><th class="num">Artım</th><th class="num">70%, AZN</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel detail" id="detail" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="page" data-page="analitika">
+        <div class="panel val-panel">
+          <div class="panel-head"><h2><span data-icon="shield"></span>Modelin zaman üzrə yoxlanması və əməliyyat siqnalları</h2></div>
+          <div id="validation-result"></div>
+          <div id="signal-result" class="sig-list"></div>
+        </div>
+        <div class="kpis kpis-5" id="eng-kpis"></div>
+        <div class="panel">
+          <div class="panel-head">
+            <h2><span data-icon="grid"></span>Artıq istehlak xəritəsi</h2>
+            <p class="hint">Faktiki istehlakdan normal yük çıxılıb. Qırmızı rəng artıq istehlakı, mavi isə normadan aşağı istehlakı göstərir.</p>
+          </div>
+          <div id="ch-heat" class="chart h-360"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2><span data-icon="chart"></span>Gündəlik istehlak və tapılmış dövrlər</h2></div>
+          <div id="ch-daily" class="chart h-320"></div>
+        </div>
+        <div class="grid g-1-1">
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="thermo"></span>İş saatlarında temperatur asılılığı</h2>
+              <p class="hint">Hər nöqtə 2°C aralığındakı saatların medianıdır. Əyrinin sol tərəfi isitmə, sağ tərəfi soyutma yüküdür.</p></div>
+            <div id="ch-curve" class="chart h-300"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="clock"></span>Gündəlik profil: iş və qeyri-iş günü</h2>
+              <p class="hint">Saatlar üzrə median istehlak. Qeyri-iş günü bina boşdur, yük iş günü gecəsinin səviyyəsində olmalıdır.</p></div>
+            <div id="ch-profile" class="chart h-300"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="monitor">
+        <div class="panel replay">
+          <div class="replay-ctl">
+            <button class="icon-btn big" id="play" aria-label="Oynat"><span data-icon="play"></span></button>
+            <div class="replay-date">
+              <b id="rp-date">—</b>
+              <span id="rp-meta">—</span>
+            </div>
+            <input type="range" id="rp-slider" min="0" max="364" value="0" aria-label="Gün">
+            <label class="select small"><span data-icon="gauge"></span>
+              <select id="rp-speed" aria-label="Monitor oxutma sürəti"><option value="700">1×</option><option value="250" selected>3×</option><option value="80">10×</option></select>
+            </label>
+          </div>
+          <p class="hint">İl gün-gün yenidən oynadılır. Model hər saat üçün temperatur və insan sayına görə büdcə hesablayır. Faktiki istehlak həddi aşanda jurnala xəbərdarlıq yazılır.</p>
+        </div>
+        <div class="kpis" id="mon-kpis"></div>
+        <div class="grid g-2-1">
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="bars"></span>Saatlıq büdcə</h2><span class="legend-note" id="day-note"></span></div>
+            <div id="ch-budget" class="chart h-300"></div>
+          </div>
+          <div class="panel feed-panel">
+            <div class="panel-head"><h2><span data-icon="bell"></span>Xəbərdarlıq jurnalı</h2><span class="muted" id="feed-count"></span></div>
+            <ul class="feed tall" id="feed"></ul>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2><span data-icon="pulse"></span>Yığılan artıq istehlak</h2>
+            <p class="hint">Normal yükdən kənarlaşmanın kumulyativ cəmi. Xətt dikləşəndə israf davam edir.</p></div>
+          <div id="ch-cum" class="chart h-260"></div>
+        </div>
+      </section>
+
+      <section class="page" data-page="fesil">
+        <p class="lede">Fəsil təqvimlə yox, ölçülmüş xarici temperaturla təyin olunur: gündəlik orta 15°C və aşağı isitmə, 22°C və yuxarı soyutma, arası keçid mövsümüdür.</p>
+        <div class="seasons" id="seasons"></div>
+        <div class="grid g-1-1">
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="plug"></span>Avadanlıq qrupları üzrə illik istehlak</h2>
+              <p class="hint" id="eq-hint">Alt-sayğac faylından.</p></div>
+            <div id="ch-equip" class="chart h-300"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="building"></span>Boş bina norması, aylar üzrə</h2>
+              <p class="hint">Qeyri-iş günlərinin faktiki yükü ilə eyni temperaturda iş günü gecəsinin yükü.</p></div>
+            <div id="ch-empty" class="chart h-300"></div>
+          </div>
+        </div>
+        <div class="panel flush">
+          <div class="panel-head pad"><h2><span data-icon="rules"></span>Avadanlıq qaydaları</h2></div>
+          <table class="tbl rules" id="tbl-rules"><tbody></tbody></table>
+        </div>
+      </section>
+
+      <section class="page" data-page="qenaet">
+        <div class="panel calc">
+          <div class="calc-in">
+            <label>Tarif, AZN / kVt·saat
+              <input type="number" id="c-tariff" min="0" max="2" step="0.001" value="0.125">
+              <small>Datasetdə tarif yoxdur. Standart 0,125 AZN; müqavilə tarifinizi yaza bilərsiniz.</small>
+            </label>
+            <label>Aradan qaldırılan pay: <b id="c-share-v">70%</b>
+              <input type="range" id="c-share" min="10" max="100" step="5" value="70">
+              <small>Tədbirlərdən sonra artıqlığın neçə faizi yox olur.</small>
+            </label>
+            <label class="check"><input type="checkbox" id="c-early"> Yalnız erkən xəbərdarlıqdan sonrakı artıqlığı say</label>
+          </div>
+          <div class="calc-out" id="calc-out"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h2><span data-icon="sliders"></span>Tədbir simulyatoru</h2>
+            <p class="hint">Hansı mühəndis tədbirlərini tətbiq edəcəyinizi seçin; qənaət və binanın yeni enerji intensivliyi real datadan yenilənir.</p>
+          </div>
+          <div class="levers-grid">
+            <div class="levers" id="q-levers"></div>
+            <div id="ch-save-sim" class="chart h-260"></div>
+          </div>
+        </div>
+        <div class="grid g-2-1">
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="bars"></span>Tapıntılar üzrə qənaət</h2></div>
+            <div id="ch-save" class="chart h-360"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="table"></span>Ssenarilər</h2></div>
+            <table class="tbl compact" id="tbl-scen"><thead><tr><th>Pay</th><th class="num">kVt·saat</th><th class="num">AZN</th><th class="num">Qaz, m³</th><th class="num">CO2, t</th></tr></thead><tbody></tbody></table>
+            <div class="note">
+              <h3>Hesablama qaydası</h3>
+              <ol>
+                <li>Enerji qənaəti tapılmış artıqlığın aradan qaldırılan payına bərabərdir.</li>
+                <li>Maliyyə qənaəti enerji qənaətinin tarifə hasilidir.</li>
+                <li>Qaz və CO2 ekvivalenti: 1 kVt·saat İES-də 232 q şərti yanacaq (Azərenerji, 2025) = 0,201 m³ təbii qaz = 0,381 kq CO2 (IPCC 2006, 56,1 kq CO2/GJ).</li>
+                <li>Eyni artıqlıq iki dəfə sayılmır: hər tapıntı öz bazasına qarşı hesablanır.</li>
+                <li>Nəticə tədbirdən sonra eyni modelin havaya və doluluğa uyğunlaşdırılmış bazası ilə yoxlanmalıdır.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="hesabat">
+        <div class="grid g-2-1">
+          <div class="panel report">
+            <div class="panel-head">
+              <h2><span data-icon="doc"></span>Hesabat</h2>
+              <div class="report-ctl">
+                <div class="seg" id="rep-mode"><button data-v="tpl" class="on">Qısa xülasə</button><button data-v="ai">Mühəndis şərhi</button></div>
+                <a class="btn ghost sm" id="dl-icmal-xlsx" href="#" download><span data-icon="table"></span>İcmal (.xlsx)</a>
+                <button class="btn ghost sm" type="button" id="rep-print" aria-label="Hesabatı çap et və ya PDF kimi saxla"><span data-icon="printer"></span>Çap / PDF</button>
+              </div>
+            </div>
+            <div id="report-body" class="prose"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="shield"></span>Rəqəm dəqiqliyi yoxlaması</h2></div>
+            <div id="ground" class="ground"></div>
+            <div class="note">
+              <h3>Necə işləyir</h3>
+              <p>Şərh modulu yalnız mühərrikin hesabladığı faktları qəbul edir. Mətndəki hər bir rəqəm ilkin faktlarla avtomatik tutuşdurulur; datada olmayan rəqəm aşkarlanarsa sistem onu işarələyir.</p>
+            </div>
+            <button class="btn primary wide" id="ai-run"><span data-icon="spark"></span>Geniş mühəndis şərhi yarat</button>
+            <p class="muted small" id="ai-hint"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="sohbet">
+        <div class="chat-layout">
+          <div class="panel flush chat-main">
+            <div class="chat-head">
+              <div class="chat-head-l">
+                <span class="chat-avatar" data-icon="cpu"></span>
+                <div>
+                  <h2>Sİ Söhbət</h2>
+                  <p class="muted small">Yüklənmiş dataset üzrə dəqiq sual-cavab; datada olmayan göstəricilər uydurulmur.</p>
+                </div>
+              </div>
+              <div class="chat-head-r">
+                <span class="pill act" id="chat-cov"><span data-icon="database"></span>8 760 saat</span>
+                <button class="btn ghost sm" type="button" id="chat-export" title="Söhbəti mətn kimi saxla" aria-label="Söhbəti mətn kimi saxla"><span data-icon="download"></span>Saxla</button>
+                <button class="btn ghost sm" type="button" id="chat-clear" title="Söhbəti təmizlə" aria-label="Söhbəti təmizlə"><span data-icon="trash"></span>Təmizlə</button>
+              </div>
+            </div>
+
+            <div class="chat-thread" id="chat-thread" aria-live="polite"></div>
+
+            <form class="chat-composer" id="chat-form">
+              <div class="chat-input-wrap">
+                <span class="chat-in-ic" data-icon="search"></span>
+                <input type="text" id="chat-input" name="question" maxlength="1000" autocomplete="off" aria-label="Sualınızı yazın" placeholder="Sualınızı yazın… (məs.: 15 iyul ilə 17 iyulu müqayisə et, orta temperatur, əsas problem)">
+              </div>
+              <button class="btn primary" type="submit" id="chat-send"><span data-icon="send"></span>Soruş</button>
+            </form>
+          </div>
+
+          <aside class="chat-side">
+            <div class="panel" id="chat-scope">
+              <div class="panel-head"><h2><span data-icon="lock"></span>Dataset sərhədləri</h2></div>
+              <p class="muted small">Yüklənir…</p>
+            </div>
+            <div class="panel" id="chat-quick">
+              <div class="panel-head"><h2><span data-icon="compass"></span>Hazır suallar</h2></div>
+              <div class="muted small">Sual nümunələri hazırlanır…</div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="page" data-page="tarixce">
+        <div class="panel flush">
+          <div class="panel-head pad">
+            <h2><span data-icon="clock"></span>Bütün analizlər</h2>
+            <p class="hint">Sistemə yüklənən hər dataset burada saxlanılır və bütün istifadəçilərə görünür. Sətri seçin: İcmal, Tapıntılar, 3D, Söhbət və hesabatlar həmin analizə keçir.</p>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl" id="tbl-history">
+              <thead><tr><th>Analiz</th><th>Dövr</th><th>Yüklənib</th><th class="num">Saat</th><th class="num">Tapıntı</th><th class="num">Artıq, kVt·saat</th><th class="num">İsraf</th><th></th></tr></thead>
+              <tbody><tr><td colspan="8" class="muted">Tarixçə yüklənir…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="data">
+        <div class="grid g-1-1">
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="upload"></span>Dataset yüklə</h2></div>
+            <form id="up-form" class="drop" enctype="multipart/form-data">
+              <span data-icon="file" class="drop-ic"></span>
+              <p><b>Saatlıq dataseti buraya atın</b> və ya seçin</p>
+              <p class="muted small">Excel və ya CSV. Sütunlar: Tarix, Saat, istehlak, iş/qeyri-iş günü, temperatur, insan sayı.</p>
+              <div class="picks">
+                <label class="pick" data-for="up-file"><input type="file" id="up-file" name="file" accept=".xlsx,.xls,.csv"><span data-icon="database"></span><span>Dataset faylını seçin</span></label>
+                <label class="pick" data-for="up-eq"><input type="file" id="up-eq" name="equipment" accept=".xlsx"><span data-icon="plug"></span><span>Avadanlıq faylı (istəyə bağlı)</span></label>
+              </div>
+              <div class="drop-actions">
+                <button class="btn primary" type="submit"><span data-icon="upload"></span>Yüklə və analiz et</button>
+                <button type="button" id="up-preview" class="btn ghost"><span data-icon="check"></span>Məlumat keyfiyyətinə bax</button>
+                <button class="btn ghost" type="button" id="use-sample">Nümunə data: A binası</button>
+              </div>
+              <div id="up-audit" class="audit-preview" role="status"></div>
+              <p class="msg" id="up-msg" role="status"></p>
+            </form>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="sliders"></span>Aşkarlama parametrləri</h2></div>
+            <form id="params" class="params">
+              <label>Həssaslıq, σ <output id="o-sens">2.0</output>
+                <input type="range" name="sens" min="1.5" max="3.5" step="0.1" value="2.0">
+                <small>Gündəlik artıq normal səs-küydən neçə σ çox olanda gün anomal sayılır.</small></label>
+              <label>Dövr daxilində boşluq, gün <output id="o-gap">1</output>
+                <input type="range" name="gap" min="0" max="3" step="1" value="1"></label>
+              <label>Minimum anomal gün <output id="o-min_days">3</output>
+                <input type="range" name="min_days" min="2" max="5" step="1" value="3"></label>
+              <label>Minimum tapıntı həcmi, kVt·saat <output id="o-min_kwh">avtomatik</output>
+                <input type="range" name="min_kwh" min="0" max="5000" step="10" value="200" disabled></label>
+              <label class="check"><input type="checkbox" id="min-auto" checked> Avtomatik: orta günlük istehlakın 6%-i (bina ölçüsünə uyğunlaşır)</label>
+              <button class="btn primary" type="submit"><span data-icon="refresh"></span>Analizi yenilə</button>
+            </form>
+          </div>
+        </div>
+        <div class="grid g-1-1">
+          <div class="panel flush">
+            <div class="panel-head pad"><h2><span data-icon="check"></span>Data audit</h2></div>
+            <table class="tbl compact" id="tbl-audit"><tbody></tbody></table>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2><span data-icon="layers"></span>Metod</h2></div>
+            <ol class="steps">
+              <li><b>Data audit.</b> Sütunlar avtomatik tanınır, boş və təkrar saatlar çıxarılır.</li>
+              <li><b>Normal yük modeli.</b> Hər gün tipi və saat üçün robust Huber reqressiyası: istehlak temperaturdan (parça-xətti əyri) və insan sayından asılıdır.</li>
+              <li><b>İterativ təmizləmə.</b> Anomal günlər təlimdən çıxarılır, model yenidən qurulur ki, israf normal kimi öyrənilməsin.</li>
+              <li><b>Səs-küy qiyməti.</b> Ardıcıl günlərin fərqinə görə robust σ hesablanır.</li>
+              <li><b>Dövr aşkarlama.</b> Günün beş hissəsi üzrə ardıcıl anomal günlər bir tapıntıya birləşdirilir.</li>
+              <li><b>Boş bina qaydası.</b> Qeyri-iş günü yükü eyni temperaturda iş günü gecəsinin yükü ilə müqayisə olunur.</li>
+              <li><b>Sübut.</b> Ən güclü gün temperatur və insan sayı ən yaxın olan normal günlə yan-yana qoyulur.</li>
+            </ol>
+            <div id="model-info" class="muted small"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<div class="cmd-modal" id="cmd-modal" hidden>
+  <div class="cmd-backdrop" id="cmd-backdrop"></div>
+  <div class="cmd-box" role="dialog" aria-modal="true" aria-label="Sürətli axtarış və keçid">
+    <div class="cmd-head">
+      <span data-icon="search"></span>
+      <input type="text" id="cmd-input" autocomplete="off" aria-label="Səhifə, tapıntı və ya sual yazın" placeholder="Bölmə, tapıntı axtarın və ya Sİ Söhbətdə sual verin…">
+      <kbd>Esc</kbd>
+    </div>
+    <ul class="cmd-list" id="cmd-list"></ul>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+</body>
+</html>

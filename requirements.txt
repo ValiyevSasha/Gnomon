@@ -1,0 +1,11 @@
+pandas>=2.0
+numpy
+openpyxl
+scikit-learn
+fastapi
+uvicorn
+python-multipart
+pillow
+ezdxf
+reportlab
+svglib
